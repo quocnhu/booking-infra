@@ -1,0 +1,16 @@
+{
+  "name": "booking-db-init",
+  "private": true,
+  "version": "1.0.0",
+  "dependencies": {
+    "@prisma/client": "6.9.0",
+    "bcrypt": "^6.0.0",
+    "dotenv": "^17.4.1",
+    "prisma": "6.9.0",
+    "sharp": "^0.35.3",
+    "tsx": "^4.23.8"
+  },
+  "prisma": {
+    "seed": "tsx prisma/seed-infra.ts"
+  }
+}

@@ -1,0 +1,5 @@
+backups/*
+!backups/.gitkeep
+.env
+*.log
+credentials.txt

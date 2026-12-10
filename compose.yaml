@@ -1,0 +1,153 @@
+name: booking-infra
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-admin}
+      POSTGRES_DB: ${POSTGRES_DB:-booking_project}
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+      TZ: Asia/Ho_Chi_Minh
+      PGTZ: Asia/Ho_Chi_Minh
+    secrets:
+      - postgres_password
+    volumes:
+      - booking_pgdata:/var/lib/postgresql/data
+    shm_size: 256mb
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    networks:
+      - booking_net
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command:
+      - sh
+      - -c
+      - exec redis-server /usr/local/etc/redis/redis.conf --requirepass "$$(cat /run/secrets/redis_password)"
+    secrets:
+      - redis_password
+    volumes:
+      - booking_redisdata:/data
+      - ./redis/redis.conf:/usr/local/etc/redis/redis.conf:ro
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - REDISCLI_AUTH="$$(cat /run/secrets/redis_password)" redis-cli ping | grep -q PONG
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    networks:
+      - booking_net
+
+  nginx:
+    build: ./nginx
+    image: booking-nginx:local
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:-quocnhu.online}
+      WWW_DOMAIN: ${WWW_DOMAIN:-www.quocnhu.online}
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/default.conf.template:ro
+      - ./nginx/tls.conf:/etc/nginx/tls.conf:ro
+      - ./nginx/bootstrap.sh:/nginx-bootstrap.sh:ro
+      - booking_certbot_conf:/etc/letsencrypt:ro
+      - booking_certbot_webroot:/var/www/certbot:ro
+      - booking_uploads:/var/www/uploads:ro
+    command: ["/bin/sh", "/nginx-bootstrap.sh"]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/.well-known/health | grep -q ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    networks:
+      - booking_net
+
+  certbot:
+    image: certbot/certbot:latest
+    restart: unless-stopped
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:-quocnhu.online}
+      WWW_DOMAIN: ${WWW_DOMAIN:-www.quocnhu.online}
+      CERTBOT_EMAIL: ${CERTBOT_EMAIL:-admin@quocnhu.online}
+    volumes:
+      - ./certbot/entrypoint.sh:/certbot-entrypoint.sh:ro
+      - booking_certbot_conf:/etc/letsencrypt
+      - booking_certbot_webroot:/var/www/certbot
+    entrypoint: ["/bin/sh", "/certbot-entrypoint.sh"]
+    depends_on:
+      nginx:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "pgrep -f '/certbot-entrypoint.sh' >/dev/null"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    networks:
+      - booking_net
+
+  db-init:
+    image: booking-db-init:local
+    profiles: ["init"]
+    restart: "no"
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-admin}
+      POSTGRES_DB: ${POSTGRES_DB:-booking_project}
+      POSTGRES_HOST: postgres
+      BACKEND_URL: ${PUBLIC_BASE_URL:-https://quocnhu.online}
+      SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-admin@booking.local}
+    secrets:
+      - postgres_password
+      - seed_admin_password
+    volumes:
+      - booking_uploads:/app/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - booking_net
+    command:
+      - sh
+      - -c
+      - |
+        export DATABASE_URL="postgresql://$$POSTGRES_USER:$$(cat /run/secrets/postgres_password)@$$POSTGRES_HOST:5432/$$POSTGRES_DB"
+        export SEED_ADMIN_PASSWORD="$$(cat /run/secrets/seed_admin_password)"
+        npx prisma migrate deploy
+        npx prisma db seed
+
+networks:
+  booking_net:
+    external: true
+    name: booking_net
+
+volumes:
+  booking_pgdata:
+    name: booking_pgdata
+  booking_redisdata:
+    name: booking_redisdata
+  booking_certbot_conf:
+    name: booking_certbot_conf
+  booking_certbot_webroot:
+    name: booking_certbot_webroot
+  booking_uploads:
+    name: booking_uploads
+
+secrets:
+  postgres_password:
+    file: ${BOOKING_SECRETS_DIR:?BOOKING_SECRETS_DIR is required}/booking-infra/postgres_password
+  redis_password:
+    file: ${BOOKING_SECRETS_DIR:?BOOKING_SECRETS_DIR is required}/booking-infra/redis_password
+  seed_admin_password:
+    file: ${BOOKING_SECRETS_DIR:?BOOKING_SECRETS_DIR is required}/booking-infra/seed_admin_password

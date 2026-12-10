@@ -1,0 +1,61 @@
+name: booking-jenkins
+
+services:
+  jenkins:
+    build: ./jenkins
+    image: booking-jenkins:local
+    restart: unless-stopped
+    ports:
+      - "${JENKINS_BIND_IP:-127.0.0.1}:${JENKINS_PORT:-8082}:8080"
+    environment:
+      JENKINS_ADMIN_ID: ${JENKINS_ADMIN_ID:-admin}
+      JENKINS_URL: ${JENKINS_BASE_URL:-http://127.0.0.1:8082/}
+      BOOKING_SECRETS_DIR: ${BOOKING_SECRETS_DIR:?BOOKING_SECRETS_DIR is required}
+      BOOKING_INFRA_DIR: ${BOOKING_INFRA_DIR:?BOOKING_INFRA_DIR is required}
+      GITHUB_REPO_URL: ${GITHUB_REPO_URL:?GITHUB_REPO_URL is required}
+      DOCKERHUB_USER: ${DOCKERHUB_USER:-nquocnhu95it}
+      KEEP_IMAGE_VERSIONS: ${KEEP_IMAGE_VERSIONS:-3}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-https://quocnhu.online}
+      NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${NEXT_PUBLIC_GOOGLE_CLIENT_ID:-}
+      APP_DOMAIN: ${APP_DOMAIN:-quocnhu.online}
+      TZ: Asia/Ho_Chi_Minh
+      CASC_JENKINS_CONFIG: /var/jenkins_home/casc/jenkins.yaml
+    secrets:
+      - jenkins_admin_password
+      - booking_webhook_token
+      - dockerhub_token
+    group_add:
+      - "${DOCKER_GID:-984}"
+    volumes:
+      - booking_jenkins_home:/var/jenkins_home
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./jenkins/casc:/var/jenkins_home/casc:ro
+      - ./jenkins/entrypoint.sh:/jenkins-entrypoint.sh:ro
+      - "${BOOKING_SECRETS_DIR:?BOOKING_SECRETS_DIR is required}:${BOOKING_SECRETS_DIR:?BOOKING_SECRETS_DIR is required}:rw"
+      - "${BOOKING_INFRA_DIR:?BOOKING_INFRA_DIR is required}:${BOOKING_INFRA_DIR:?BOOKING_INFRA_DIR is required}:ro"
+    entrypoint: ["/bin/sh", "/jenkins-entrypoint.sh"]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/login >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 120s
+    networks:
+      - booking_net
+
+networks:
+  booking_net:
+    external: true
+    name: booking_net
+
+volumes:
+  booking_jenkins_home:
+    name: booking_jenkins_home
+
+secrets:
+  jenkins_admin_password:
+    file: ${BOOKING_SECRETS_DIR:?BOOKING_SECRETS_DIR is required}/booking-infra/jenkins_admin_password
+  booking_webhook_token:
+    file: ${BOOKING_SECRETS_DIR:?BOOKING_SECRETS_DIR is required}/booking-infra/booking_webhook_token
+  dockerhub_token:
+    file: ${BOOKING_SECRETS_DIR:?BOOKING_SECRETS_DIR is required}/booking-infra/dockerhub_token
