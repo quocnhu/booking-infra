@@ -1,6 +1,14 @@
 pipeline {
   agent any
 
+  parameters {
+    booleanParam(
+      name: 'SEED_DATA',
+      defaultValue: false,
+      description: 'Build the db-init image and seed the database (use for a fresh database or a reset; the seed is idempotent for master data).'
+    )
+  }
+
   options {
     timestamps()
     buildDiscarder(logRotator(numToKeepStr: '20'))
@@ -81,6 +89,15 @@ pipeline {
         stage('Deploy infrastructure') {
           steps {
             sh './scripts/ci/deploy-infra-ci.sh'
+          }
+        }
+
+        stage('Seed database') {
+          when {
+            expression { params.SEED_DATA }
+          }
+          steps {
+            sh './scripts/ci/seed.sh'
           }
         }
 

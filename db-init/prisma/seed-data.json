@@ -81,6 +81,11 @@
       "group": "System"
     },
     {
+      "code": "banner.manage",
+      "name": "Manage website banners",
+      "group": "Company"
+    },
+    {
       "code": "booking.create",
       "name": "Create booking",
       "group": "Booking"
@@ -154,6 +159,11 @@
       "code": "gmail.manage",
       "name": "Manage Gmail mailbox",
       "group": "System"
+    },
+    {
+      "code": "about.manage",
+      "name": "Manage about page content",
+      "group": "Company"
     },
     {
       "code": "provider.create",
@@ -286,6 +296,7 @@
         "assignment.update",
         "audit.read",
         "auth.read",
+        "banner.manage",
         "booking.create",
         "booking.delete",
         "booking.note.update",
@@ -301,6 +312,7 @@
         "driver.create",
         "driver.update",
         "gmail.manage",
+        "about.manage",
         "provider-driver.assign",
         "provider-driver.unassign",
         "provider.create",
@@ -1343,6 +1355,87 @@
     "rootLatitude": 10.76557640959363,
     "rootLongitude": 106.7041104542182
   },
+  "banners": [
+    {
+      "fileName": "1796926551399-7uv4oz.webp",
+      "title": null,
+      "sortOrder": 0,
+      "isActive": true
+    },
+    {
+      "fileName": "1796926557080-v1z1nu.webp",
+      "title": null,
+      "sortOrder": 1,
+      "isActive": true
+    }
+  ],
+  "aboutPage": {
+    "tagline": "Journeys you’ll remember · Since 2012",
+    "intro": "<p>Hana Tourist is a local travel team based in Ho Chi Minh City. We design day trips, private tours and multi-day journeys across Vietnam — from the Cu Chi tunnels and Mekong Delta to Ha Long Bay and Hoi An.</p><p>Our promise is simple: small groups, honest prices, and guides who treat every trip like hosting a friend.</p>",
+    "bannerUrl": "/uploads/banners/1796926557080-v1z1nu.webp"
+  },
+  "aboutSlides": [
+    {
+      "kind": "image",
+      "url": "/uploads/banners/1796926551399-7uv4oz.webp",
+      "title": "Cu Chi Tunnels",
+      "caption": "History, explore and real Vietnam",
+      "sortOrder": 10,
+      "isActive": true
+    },
+    {
+      "kind": "image",
+      "url": "/uploads/banners/1796926557080-v1z1nu.webp",
+      "title": "Mekong Delta",
+      "caption": "Floating markets and local life",
+      "sortOrder": 20,
+      "isActive": true
+    },
+    {
+      "kind": "certificate",
+      "title": "Business License",
+      "caption": "Licensed travel agency",
+      "sortOrder": 30,
+      "isActive": true
+    },
+    {
+      "kind": "certificate",
+      "title": "Tour Operator Certificate",
+      "caption": "Vietnam tourism authority",
+      "sortOrder": 40,
+      "isActive": true
+    }
+  ],
+  "aboutModules": [
+    {
+      "icon": "🧳",
+      "title": "What we do",
+      "body": "<p><b>Tour packages</b><br>Domestic and international tours with flights, hotels, meals and guides.</p><p><b>Tailor-made trips</b><br>Honeymoons, family holidays and private journeys designed with you.</p><p><b>Group &amp; corporate travel</b><br>Team building, incentive trips and school excursions.</p>",
+      "sortOrder": 10,
+      "isActive": true
+    },
+    {
+      "icon": "🎯",
+      "title": "Our mission",
+      "body": "<p>To make travel easy, safe and meaningful for everyone. We start every plan with a conversation about what you really want to see and feel.</p>",
+      "sortOrder": 20,
+      "isActive": true
+    },
+    {
+      "icon": "⭐",
+      "title": "Why travelers choose us",
+      "body": "<ul><li><b>12+ years</b> of experience, 25,000+ happy travelers</li><li><b>Local experts</b> who know each destination</li><li><b>Clear pricing</b> with a written quote before you pay</li><li><b>24/7 support</b> before, during and after your trip</li></ul>",
+      "sortOrder": 30,
+      "isActive": true
+    },
+    {
+      "icon": "📞",
+      "title": "Contact us",
+      "body": "<p>📍 20 Nguyen Huu Hao, Quan 4, Ho Chi Minh City</p><p>📞 +84862120924</p><p>✉️ hello@sunshine-travel.vn</p><p>🕘 Mon–Sat, 8:00–18:00</p>",
+      "sortOrder": 40,
+      "isActive": true
+    }
+  ],
   "settings": [
     {
       "key": "assignMode",

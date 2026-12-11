@@ -246,8 +246,8 @@ cd /srv/booking/booking-infra
 
 This creates/updates:
 
-- `booking-app-ci` → `application/Jenkinsfile`
-- `booking-infra-ci` → `booking-infra/Jenkinsfile`
+- `booking-app-ci` → `bookingapplication` repository, root `Jenkinsfile`
+- `booking-infra-ci` → `booking-infra` repository, root `Jenkinsfile`
 
 Run them once to activate the webhook trigger:
 
@@ -255,6 +255,28 @@ Run them once to activate the webhook trigger:
 ./scripts/trigger-jenkins.sh
 # or one job:
 ./scripts/trigger-jenkins.sh booking-app-ci
+```
+
+### Seed the database (first deployment only)
+
+The infrastructure pipeline deploys containers but does not seed by default.
+Run `booking-infra-ci` once with `SEED_DATA=true`:
+
+```bash
+jenkins-cli build booking-infra-ci -p SEED_DATA=true
+```
+
+Or in Jenkins: **Build with Parameters** → tick `SEED_DATA` → **Build**.
+
+The `Seed database` stage builds `booking-db-init:local` from the application
+Prisma schema/migrations plus `db-init/prisma/seed-infra.ts`, then runs
+`prisma migrate deploy` and `prisma db seed`. It is safe to rerun for master
+data.
+
+For a local run outside Jenkins:
+
+```bash
+./scripts/seed-db.sh
 ```
 
 ### 3. Create the GitHub webhook

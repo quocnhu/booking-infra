@@ -4,8 +4,9 @@
  * The data snapshot in `seed-data.json` was exported from the reference
  * PostgreSQL database (local container `auth_postgres`, database
  * `booking_project`). It contains the master data only:
- * permissions, roles, users, providers, vehicles, hotels, coordinates, tours,
- * tour prices, tour categories and itineraries.
+ * permissions, roles, users, providers, vehicles, hotels, coordinates,
+ * homepage banners, about-page content, tours, tour prices, tour categories
+ * and itineraries.
  *
  * Route prices (the "Tour Price" page) are NOT in the snapshot. They are
  * generated from each tour's `adultPrice` so a fresh deployment has a populated
@@ -40,7 +41,16 @@ const BACKEND_URL = (
   process.env.PUBLIC_BASE_URL ||
   'http://localhost:4000'
 ).replace(/\/+$/, '');
+const resolvePublicUrl = (value?: string | null) =>
+  value && value.startsWith('/') ? `${BACKEND_URL}${value}` : (value ?? null);
 const UPLOADS_ROOT = path.join(process.cwd(), 'uploads');
+const BANNERS_ROOT = path.join(UPLOADS_ROOT, 'banners');
+const BANNER_SEED_ROOT = path.join(
+  process.cwd(),
+  'prisma',
+  'seed-assets',
+  'banners',
+);
 
 const toDate = (value?: string | null) =>
   value ? new Date(value) : null;
@@ -391,6 +401,78 @@ async function main() {
     });
   }
   console.log(`✅ System settings: ${data.settings.length}`);
+
+  // ── Homepage banners ──────────────────────────────────────────────────
+  // The uploaded banner images are content, so only seed them when the table
+  // is empty. An operator who already added banners in production keeps them.
+  if (Array.isArray(data.banners) && data.banners.length) {
+    const existingBanners = await prisma.banner.count();
+    if (existingBanners > 0) {
+      console.log(`✅ Banners: ${existingBanners} existing kept`);
+    } else {
+      await fs.promises.mkdir(BANNERS_ROOT, { recursive: true });
+      let seededBanners = 0;
+      for (const banner of data.banners) {
+        const source = path.join(BANNER_SEED_ROOT, banner.fileName);
+        if (!fs.existsSync(source)) {
+          console.warn(`⚠️  Banner asset not found: ${banner.fileName}`);
+          continue;
+        }
+
+        const storageKey = `banners/${banner.fileName}`;
+        await fs.promises.copyFile(source, path.join(UPLOADS_ROOT, storageKey));
+        await prisma.banner.create({
+          data: {
+            imageUrl: `${BACKEND_URL}/uploads/${storageKey}`,
+            storageKey,
+            title: banner.title ?? null,
+            sortOrder: banner.sortOrder ?? 0,
+            isActive: banner.isActive ?? true,
+          },
+        });
+        seededBanners += 1;
+      }
+      console.log(`✅ Banners: ${seededBanners}`);
+    }
+  }
+
+  // ── About page content ──────────────────────────────────────────────
+  // Seeded once, then owned by the admin dashboard. Never overwrite edits.
+  if (data.aboutPage || data.aboutSlides || data.aboutModules) {
+    const existingAbout = await prisma.aboutPage.findUnique({
+      where: { id: 'default' },
+    });
+    if (existingAbout) {
+      console.log('✅ About page: existing content kept');
+    } else {
+      if (data.aboutPage) {
+        await prisma.aboutPage.create({
+          data: {
+            ...data.aboutPage,
+            id: 'default',
+            bannerUrl: resolvePublicUrl(data.aboutPage.bannerUrl),
+          },
+        });
+      }
+
+      const slides = (data.aboutSlides ?? []).map((slide: any) => ({
+        ...slide,
+        url: resolvePublicUrl(slide.url),
+      }));
+      if (slides.length) {
+        await prisma.aboutSlide.createMany({ data: slides });
+      }
+
+      const modules = data.aboutModules ?? [];
+      if (modules.length) {
+        await prisma.aboutModule.createMany({ data: modules });
+      }
+
+      console.log(
+        `✅ About page: ${slides.length} slides, ${modules.length} modules`,
+      );
+    }
+  }
 
   // ── Tour categories ───────────────────────────────────────────────────
   const categoryIdBySlug = new Map<string, string>();
