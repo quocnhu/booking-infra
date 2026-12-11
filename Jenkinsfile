@@ -67,6 +67,7 @@ pipeline {
               string(credentialsId: 'booking-jenkins-admin-password', variable: 'JENKINS_ADMIN_PASSWORD'),
               string(credentialsId: 'booking-webhook-token', variable: 'BOOKING_WEBHOOK_TOKEN'),
               string(credentialsId: 'booking-seed-admin-password', variable: 'SEED_ADMIN_PASSWORD'),
+              string(credentialsId: 'booking-cloudflare-tunnel-token', variable: 'CLOUDFLARE_TUNNEL_TOKEN'),
               string(credentialsId: 'dockerhub-token', variable: 'DOCKERHUB_TOKEN')
             ]) {
               sh './scripts/ci/prepare-infra-secrets.sh'
@@ -112,7 +113,7 @@ pipeline {
 
   post {
     always {
-      echo "booking-infra-ci #${env.BUILD_NUMBER} finished: ${currentBuild.currentResult}"
+      echo "${env.JOB_NAME} #${env.BUILD_NUMBER} finished: ${currentBuild.currentResult}"
     }
     failure {
       echo 'Infrastructure pipeline failed. Running containers were not recreated unless the deploy stage completed.'
