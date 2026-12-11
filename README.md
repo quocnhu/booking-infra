@@ -51,23 +51,23 @@ Recommended server layout:
 
 ```text
 /srv/booking/
-├── src/booking/
-│   ├── application/
-│   │   ├── backend/
-│   │   ├── frontend/
-│   │   ├── compose.yaml
-│   │   └── Jenkinsfile
-│   └── booking-infra/
-│       ├── compose.yaml
-│       ├── jenkins-compose.yaml
-│       └── Jenkinsfile
+├── application/
+│   ├── backend/
+│   ├── frontend/
+│   ├── compose.yaml
+│   └── Jenkinsfile
+├── booking-infra/
+│   ├── compose.yaml
+│   ├── jenkins-compose.yaml
+│   └── Jenkinsfile
 └── secrets/                 # BOOKING_SECRETS_DIR (OUTSIDE the repo, mode 700)
-    ├── booking-infra/
-    └── backend/
+    ├── application/
+    └── booking-infra/
 ```
 
-Non-secret configuration is declared in the Compose files. `booking-infra/.env`
-contains only deployment paths and the location of the runtime secrets.
+Non-secret configuration is declared in the Compose files. Both
+`booking-infra/.env` and `application/.env` contain deployment paths, including
+the shared `BOOKING_SECRETS_DIR` location.
 
 ## Prerequisites
 
@@ -84,12 +84,23 @@ keeps the self-signed certificate.
 ## First-time setup
 
 ```bash
-cd /srv/booking/src/booking/booking-infra
+cd /srv/booking/booking-infra
 cp .env.example .env
 chmod 600 .env
 # edit .env: domain, certbot email, repo URL, and these paths:
 #   BOOKING_SECRETS_DIR=/srv/booking/secrets
-#   BOOKING_INFRA_DIR=/srv/booking/src/booking/booking-infra
+#   BOOKING_INFRA_DIR=/srv/booking/booking-infra
+```
+
+Both Compose projects use the same `BOOKING_SECRETS_DIR`, outside Git. The
+default is `/srv/booking/secrets`; if you change it, set the exact same value
+in both `booking-infra/.env` and `application/.env`:
+
+```bash
+cd ../application
+cp .env.example .env
+chmod 600 .env
+# BOOKING_SECRETS_DIR=/srv/booking/secrets
 ```
 
 Create the runtime secrets directory. `deploy-infra.sh` can bootstrap the
@@ -100,7 +111,7 @@ directly:
 export BOOKING_SECRETS_DIR=/srv/booking/secrets
 umask 077
 install -d -m 700 "$BOOKING_SECRETS_DIR" \
-  "$BOOKING_SECRETS_DIR/booking-infra" "$BOOKING_SECRETS_DIR/backend"
+  "$BOOKING_SECRETS_DIR/booking-infra" "$BOOKING_SECRETS_DIR/application"
 
 # infrastructure secrets
 printf '%s' '<postgres-password>' > "$BOOKING_SECRETS_DIR/booking-infra/postgres_password"
@@ -108,21 +119,21 @@ printf '%s' '<redis-password>' > "$BOOKING_SECRETS_DIR/booking-infra/redis_passw
 printf '%s' '<jenkins-admin-password>' > "$BOOKING_SECRETS_DIR/booking-infra/jenkins_admin_password"
 printf '%s' '<webhook-token>' > "$BOOKING_SECRETS_DIR/booking-infra/booking_webhook_token"
 printf '%s' '<seed-admin-password>' > "$BOOKING_SECRETS_DIR/booking-infra/seed_admin_password"
-printf '%seed-admin-password>' > "$BOOKING_SECRETS_DIR/booking-infra/seed_admin_password"
+printf '%s' '<seed-admin-password>' > "$BOOKING_SECRETS_DIR/booking-infra/seed_admin_password"
 printf '%s' '<dockerhub-pat>' > "$BOOKING_SECRETS_DIR/booking-infra/dockerhub_token"
 
 # application secrets (also uploaded as Jenkins credentials)
-install -m 600 /path/to/app.env "$BOOKING_SECRETS_DIR/backend/app.env"
+install -m 600 /path/to/app.env "$BOOKING_SECRETS_DIR/application/app.env"
 install -m 600 /path/to/google-service-account.json \
-  "$BOOKING_SECRETS_DIR/backend/google-service-account.json"
+  "$BOOKING_SECRETS_DIR/application/google-service-account.json"
 
-chmod 600 "$BOOKING_SECRETS_DIR/booking-infra"/* "$BOOKING_SECRETS_DIR/backend"/*
+chmod 600 "$BOOKING_SECRETS_DIR/booking-infra"/* "$BOOKING_SECRETS_DIR/application"/*
 ```
 
 Start Jenkins first, then the infrastructure:
 
 ```bash
-cd /srv/booking/src/booking/booking-infra
+cd /srv/booking/booking-infra
 ./scripts/deploy-jenkins.sh
 ./scripts/deploy-infra.sh
 ```
@@ -156,7 +167,38 @@ docker compose logs -f nginx certbot
 
 ## Jenkins setup
 
-### 1. Create Jenkins credentials
+### 1. First start
+
+Start Jenkins and complete the setup wizard:
+
+```bash
+cd /srv/booking/booking-infra
+# First-time setup without secrets/infra mounts:
+JENKINS_COMPOSE_FILE=jenkins-bootstrap-compose.yaml ./scripts/deploy-jenkins.sh
+```
+
+After setup, switch to the full stack (same volume/network):
+
+```bash
+./scripts/deploy-jenkins.sh
+```
+
+Open `${JENKINS_BASE_URL}` (default `http://127.0.0.1:8082/`), create the admin
+account, and install the suggested plugins.
+
+The Compose file intentionally contains **no secrets**. The pipelines read all
+credentials from Jenkins → **Manage Jenkins → Credentials**.
+
+If you want to use the CLI helper scripts (`create-jenkins-job.sh`,
+`trigger-jenkins.sh`), copy the admin password to the shared secrets folder:
+
+```bash
+printf '%s' '<jenkins-admin-password>' \
+  > "$BOOKING_SECRETS_DIR/booking-infra/jenkins_admin_password"
+chmod 600 "$BOOKING_SECRETS_DIR/booking-infra/jenkins_admin_password"
+```
+
+### 2. Create Jenkins credentials
 
 In Jenkins: **Manage Jenkins → Credentials → System → Global credentials**.
 
@@ -171,8 +213,8 @@ In Jenkins: **Manage Jenkins → Credentials → System → Global credentials**
 | `booking-jenkins-admin-password` | Secret text | infra pipeline |
 | `booking-seed-admin-password` | Secret text | infra pipeline |
 
-The app pipeline writes `backend/app.env` and the Google JSON into
-`$BOOKING_SECRETS_DIR/backend/` before migrating and deploying. The infra
+The app pipeline writes `application/app.env` and the Google JSON into
+`$BOOKING_SECRETS_DIR/application/` before migrating and deploying. The infra
 pipeline writes the `booking-infra/*` secret files into
 `$BOOKING_SECRETS_DIR/booking-infra/` before validating and deploying.
 `deploy-infra.sh` can still bootstrap them manually for a first-time setup.
@@ -195,10 +237,10 @@ rm -rf booking-infra/credentials.txt
 
 Never commit or push `credentials.txt`.
 
-### 2. Create both jobs
+### 3. Create both jobs
 
 ```bash
-cd /srv/booking/src/booking/booking-infra
+cd /srv/booking/booking-infra
 ./scripts/create-jenkins-job.sh
 ```
 
@@ -272,6 +314,8 @@ To run the app containers locally, the infra stack must already be up and the
 runtime secrets must exist **outside the repository**:
 
 ```bash
+# application/.env already points at the same BOOKING_SECRETS_DIR.
+# Exporting it is also fine and overrides the .env value.
 export BOOKING_SECRETS_DIR=/path/outside/the/repository/secrets
 cd application
 docker compose -f compose.yaml config
@@ -284,16 +328,14 @@ certificates, and Jenkins data.
 
 ## Images and retention
 
-There is no root `Dockerfile`. The pipelines use:
-
-```text
-application/backend/Dockerfile
-application/frontend/Dockerfile
-```
+Application CI scripts live under `application/scripts/ci/`. Infrastructure CI
+scripts live under `booking-infra/scripts/ci/`; the two pipelines no longer
+share app deployment/build scripts.
 
 The app pipeline builds `latest` and `build-<N>` but deploys `build-<N>`.
-Retention keeps the newest `KEEP_IMAGE_VERSIONS` build tags locally and on
-Docker Hub (default `3`), plus `latest`.
+Retention keeps the newest `KEEP_IMAGE_VERSIONS` application build tags locally
+and on Docker Hub (default `3`), plus `latest`. Infrastructure images are not
+part of this retention.
 
 ## Backups
 
@@ -309,7 +351,7 @@ Test a restore before trusting the backup. Uploaded files live in the
 ## Updating infrastructure
 
 ```bash
-cd /srv/booking/src/booking/booking-infra
+cd /srv/booking/booking-infra
 git pull
 ./scripts/deploy-jenkins.sh   # Jenkins image/config changes
 ./scripts/deploy-infra.sh     # postgres/redis/nginx/certbot changes
@@ -345,15 +387,15 @@ switch Jenkins to its own Compose project, and remove the old app containers:
 
 ```bash
 # one-time: move secrets outside the repo
-if [ -d /srv/booking/src/booking/secrets ]; then
+if [ -d /srv/booking/secrets ]; then
   install -d -m 700 /srv/booking/secrets
-  mv /srv/booking/src/booking/secrets/* /srv/booking/secrets/
-  rmdir /srv/booking/src/booking/secrets
+  mv /srv/booking/secrets/* /srv/booking/secrets/
+  rmdir /srv/booking/secrets
 fi
 
 # set BOOKING_SECRETS_DIR=/srv/booking/secrets in booking-infra/.env
 
-cd /srv/booking/src/booking/booking-infra
+cd /srv/booking/booking-infra
 ./scripts/deploy-jenkins.sh   # removes the old Jenkins container, keeps its volume
 ./scripts/remove-legacy-app.sh
 ```

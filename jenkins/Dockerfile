@@ -1,4 +1,4 @@
-FROM jenkins/jenkins:lts
+FROM jenkins/jenkins:lts-jdk21
 
 USER root
 
@@ -28,4 +28,4 @@ RUN jenkins-plugin-cli --plugin-file /usr/share/jenkins/ref/plugins.txt
 
 USER jenkins
 
-ENV JAVA_OPTS="-Duser.timezone=Asia/Ho_Chi_Minh -Djenkins.install.runSetupWizard=false"
+ENV JAVA_OPTS="-Duser.timezone=Asia/Ho_Chi_Minh"

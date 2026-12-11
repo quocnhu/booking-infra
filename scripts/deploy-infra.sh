@@ -18,8 +18,8 @@ set +a
 SECRETS_DIR="${BOOKING_SECRETS_DIR:?BOOKING_SECRETS_DIR is required (outside the repository)}"
 export BOOKING_SECRETS_DIR="$SECRETS_DIR"
 INFRA_SECRETS="$SECRETS_DIR/booking-infra"
-install -d -m 700 "$SECRETS_DIR" "$INFRA_SECRETS" "$SECRETS_DIR/backend" "$SECRETS_DIR/frontend"
-chmod 700 "$SECRETS_DIR" "$INFRA_SECRETS" "$SECRETS_DIR/backend" "$SECRETS_DIR/frontend"
+install -d -m 700 "$SECRETS_DIR" "$INFRA_SECRETS" "$SECRETS_DIR/application"
+chmod 700 "$SECRETS_DIR" "$INFRA_SECRETS" "$SECRETS_DIR/application"
 
 write_secret() {
   local name="$1"

@@ -20,6 +20,7 @@ set +a
 : "${GITHUB_REPO_URL:?GITHUB_REPO_URL is required}"
 
 INFRA_SECRETS="$BOOKING_SECRETS_DIR/booking-infra"
+COMPOSE_FILE="${JENKINS_COMPOSE_FILE:-jenkins-compose.yaml}"
 install -d -m 700 "$BOOKING_SECRETS_DIR" "$INFRA_SECRETS"
 chmod 700 "$BOOKING_SECRETS_DIR" "$INFRA_SECRETS"
 
@@ -54,8 +55,8 @@ ensure_secret() {
   echo "Optional secret is empty: $file" >&2
 }
 
-ensure_secret jenkins_admin_password JENKINS_ADMIN_PASSWORD
-ensure_secret booking_webhook_token BOOKING_WEBHOOK_TOKEN
+ensure_secret jenkins_admin_password JENKINS_ADMIN_PASSWORD optional
+ensure_secret booking_webhook_token BOOKING_WEBHOOK_TOKEN optional
 ensure_secret dockerhub_token DOCKERHUB_TOKEN optional
 
 if ! docker network inspect booking_net >/dev/null 2>&1; then
@@ -72,11 +73,14 @@ if [ "${#OLD_JENKINS[@]}" -gt 0 ]; then
   docker rm -f "${OLD_JENKINS[@]}"
 fi
 
-docker compose -f jenkins-compose.yaml config --quiet
-docker compose -f jenkins-compose.yaml build --pull jenkins
-docker compose -f jenkins-compose.yaml up -d --wait --wait-timeout 300 jenkins
+docker compose -f "$COMPOSE_FILE" config --quiet
+docker compose -f "$COMPOSE_FILE" pull jenkins
+docker compose -f "$COMPOSE_FILE" up -d --wait --wait-timeout 300 jenkins
 
-docker compose -f jenkins-compose.yaml ps
+docker compose -f "$COMPOSE_FILE" ps
 echo
 echo "Jenkins is up: ${JENKINS_BASE_URL:-http://127.0.0.1:8082/}"
-echo "Next: ./scripts/create-jenkins-job.sh"
+echo "Open it and complete the setup wizard to create the admin account."
+echo "For the CLI helper scripts, save that admin password to:"
+echo "  $BOOKING_SECRETS_DIR/booking-infra/jenkins_admin_password"
+echo "Then add credentials in the Jenkins UI and run ./scripts/create-jenkins-job.sh"

@@ -1,14 +1,6 @@
 pipeline {
   agent any
 
-  parameters {
-    booleanParam(
-      name: 'FORCE_BUILD',
-      defaultValue: false,
-      description: 'Run the infrastructure pipeline even when booking-infra files did not change.'
-    )
-  }
-
   options {
     timestamps()
     buildDiscarder(logRotator(numToKeepStr: '20'))
@@ -55,13 +47,6 @@ pipeline {
     }
 
     stage('Infrastructure pipeline') {
-      when {
-        anyOf {
-          changeset 'booking-infra/**'
-          expression { params.FORCE_BUILD }
-        }
-      }
-
       stages {
         stage('Prepare infrastructure secrets') {
           steps {
@@ -73,32 +58,32 @@ pipeline {
               string(credentialsId: 'booking-seed-admin-password', variable: 'SEED_ADMIN_PASSWORD'),
               string(credentialsId: 'dockerhub-token', variable: 'DOCKERHUB_TOKEN')
             ]) {
-              sh './booking-infra/scripts/ci/prepare-infra-secrets.sh'
+              sh './scripts/ci/prepare-infra-secrets.sh'
             }
           }
         }
 
         stage('Validate infrastructure') {
           steps {
-            sh './booking-infra/scripts/ci/test.sh infra'
+            sh './scripts/ci/test-infra.sh'
           }
         }
 
         stage('Build infrastructure images') {
           steps {
-            sh './booking-infra/scripts/ci/build-infra.sh'
+            sh './scripts/ci/build-infra.sh'
           }
         }
 
         stage('Deploy infrastructure') {
           steps {
-            sh './booking-infra/scripts/ci/deploy-infra-ci.sh'
+            sh './scripts/ci/deploy-infra-ci.sh'
           }
         }
 
         stage('Smoke test infrastructure') {
           steps {
-            sh './booking-infra/scripts/ci/infra-smoke-test.sh'
+            sh './scripts/ci/infra-smoke-test.sh'
           }
         }
       }

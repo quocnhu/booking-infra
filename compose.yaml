@@ -1,3 +1,5 @@
+# Infrastructure stack: PostgreSQL, Redis, nginx, certbot and db-init only.
+# Backend and frontend live in application/compose.yaml.
 name: booking-infra
 
 services:
@@ -63,7 +65,6 @@ services:
       - ./nginx/bootstrap.sh:/nginx-bootstrap.sh:ro
       - booking_certbot_conf:/etc/letsencrypt:ro
       - booking_certbot_webroot:/var/www/certbot:ro
-      - booking_uploads:/var/www/uploads:ro
     command: ["/bin/sh", "/nginx-bootstrap.sh"]
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/.well-known/health | grep -q ok"]
@@ -146,8 +147,8 @@ volumes:
 
 secrets:
   postgres_password:
-    file: ${BOOKING_SECRETS_DIR:?BOOKING_SECRETS_DIR is required}/booking-infra/postgres_password
+    file: ${BOOKING_SECRETS_DIR:-/srv/booking/secrets}/booking-infra/postgres_password
   redis_password:
-    file: ${BOOKING_SECRETS_DIR:?BOOKING_SECRETS_DIR is required}/booking-infra/redis_password
+    file: ${BOOKING_SECRETS_DIR:-/srv/booking/secrets}/booking-infra/redis_password
   seed_admin_password:
-    file: ${BOOKING_SECRETS_DIR:?BOOKING_SECRETS_DIR is required}/booking-infra/seed_admin_password
+    file: ${BOOKING_SECRETS_DIR:-/srv/booking/secrets}/booking-infra/seed_admin_password

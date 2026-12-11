@@ -1,0 +1,37 @@
+name: booking-jenkins
+
+# Bootstrap-only Jenkins stack: start Jenkins first, complete the setup
+# wizard, install plugins and create credentials. Webhook/secrets are added
+# later; this file intentionally contains no secrets.
+services:
+  jenkins:
+    image: jenkins/jenkins:lts-jdk21
+    restart: unless-stopped
+    ports:
+      # Keep Jenkins local-only. Use an SSH tunnel to reach it remotely:
+      # ssh -L 8082:127.0.0.1:8082 user@server
+      - "${JENKINS_BIND_IP:-0.0.0.0}:${JENKINS_PORT:-8082}:8080"
+    environment:
+      TZ: Asia/Ho_Chi_Minh
+    group_add:
+      - "${DOCKER_GID:-984}"
+    volumes:
+      - booking_jenkins_home:/var/jenkins_home
+      - /var/run/docker.sock:/var/run/docker.sock
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/login >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 120s
+    networks:
+      - booking_net
+
+networks:
+  booking_net:
+    external: true
+    name: booking_net
+
+volumes:
+  booking_jenkins_home:
+    name: booking_jenkins_home

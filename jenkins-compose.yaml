@@ -2,38 +2,37 @@ name: booking-jenkins
 
 services:
   jenkins:
-    build: ./jenkins
-    image: booking-jenkins:local
+    # Official Docker Hub LTS image. Plugins and credentials are configured
+    # manually through the Jenkins UI.
+    image: jenkins/jenkins:lts-jdk21
     restart: unless-stopped
     ports:
       - "${JENKINS_BIND_IP:-127.0.0.1}:${JENKINS_PORT:-8082}:8080"
     environment:
-      JENKINS_ADMIN_ID: ${JENKINS_ADMIN_ID:-admin}
-      JENKINS_URL: ${JENKINS_BASE_URL:-http://127.0.0.1:8082/}
-      BOOKING_SECRETS_DIR: ${BOOKING_SECRETS_DIR:?BOOKING_SECRETS_DIR is required}
-      BOOKING_INFRA_DIR: ${BOOKING_INFRA_DIR:?BOOKING_INFRA_DIR is required}
-      GITHUB_REPO_URL: ${GITHUB_REPO_URL:?GITHUB_REPO_URL is required}
+      # Non-secret configuration only.
+      BOOKING_SECRETS_DIR: ${BOOKING_SECRETS_DIR:-/srv/booking/secrets}
+      BOOKING_INFRA_DIR: ${BOOKING_INFRA_DIR:-/srv/booking/booking-infra}
       DOCKERHUB_USER: ${DOCKERHUB_USER:-nquocnhu95it}
       KEEP_IMAGE_VERSIONS: ${KEEP_IMAGE_VERSIONS:-3}
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-https://quocnhu.online}
       NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${NEXT_PUBLIC_GOOGLE_CLIENT_ID:-}
       APP_DOMAIN: ${APP_DOMAIN:-quocnhu.online}
       TZ: Asia/Ho_Chi_Minh
-      CASC_JENKINS_CONFIG: /var/jenkins_home/casc/jenkins.yaml
-    secrets:
-      - jenkins_admin_password
-      - booking_webhook_token
-      - dockerhub_token
     group_add:
       - "${DOCKER_GID:-984}"
     volumes:
       - booking_jenkins_home:/var/jenkins_home
       - /var/run/docker.sock:/var/run/docker.sock
-      - ./jenkins/casc:/var/jenkins_home/casc:ro
-      - ./jenkins/entrypoint.sh:/jenkins-entrypoint.sh:ro
-      - "${BOOKING_SECRETS_DIR:?BOOKING_SECRETS_DIR is required}:${BOOKING_SECRETS_DIR:?BOOKING_SECRETS_DIR is required}:rw"
-      - "${BOOKING_INFRA_DIR:?BOOKING_INFRA_DIR is required}:${BOOKING_INFRA_DIR:?BOOKING_INFRA_DIR is required}:ro"
-    entrypoint: ["/bin/sh", "/jenkins-entrypoint.sh"]
+      # Reuse the host Docker CLI + compose plugin inside Jenkins.
+      - "${DOCKER_BIN:-/usr/bin/docker}:/usr/local/bin/docker:ro"
+      - "${DOCKER_CLI_PLUGINS_DIR:-/usr/libexec/docker/cli-plugins}:/usr/local/lib/docker/cli-plugins:ro"
+      # jq is required for Docker Hub image-tag retention.
+      - "${JQ_BIN:-/usr/bin/jq}:/usr/local/bin/jq:ro"
+      - "/lib/x86_64-linux-gnu/libjq.so.1:/lib/x86_64-linux-gnu/libjq.so.1:ro"
+      - "/lib/x86_64-linux-gnu/libonig.so.5:/lib/x86_64-linux-gnu/libonig.so.5:ro"
+      # Shared runtime secrets and the infrastructure repository.
+      - "${BOOKING_SECRETS_DIR:-/srv/booking/secrets}:${BOOKING_SECRETS_DIR:-/srv/booking/secrets}:rw"
+      - "${BOOKING_INFRA_DIR:-/srv/booking/booking-infra}:${BOOKING_INFRA_DIR:-/srv/booking/booking-infra}:ro"
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/login >/dev/null || exit 1"]
       interval: 15s
@@ -51,11 +50,3 @@ networks:
 volumes:
   booking_jenkins_home:
     name: booking_jenkins_home
-
-secrets:
-  jenkins_admin_password:
-    file: ${BOOKING_SECRETS_DIR:?BOOKING_SECRETS_DIR is required}/booking-infra/jenkins_admin_password
-  booking_webhook_token:
-    file: ${BOOKING_SECRETS_DIR:?BOOKING_SECRETS_DIR is required}/booking-infra/booking_webhook_token
-  dockerhub_token:
-    file: ${BOOKING_SECRETS_DIR:?BOOKING_SECRETS_DIR is required}/booking-infra/dockerhub_token
