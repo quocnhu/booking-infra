@@ -20,15 +20,18 @@ pipeline {
               properties([
                 pipelineTriggers([[
                   $class: 'GenericTrigger',
-                  genericVariables: [[key: 'ref', value: '$.ref']],
+                  genericVariables: [
+                    [key: 'ref', value: '$.ref'],
+                    [key: 'repo', value: '$.repository.full_name']
+                  ],
                   token: token,
                   tokenCredentialId: '',
                   causeString: 'Triggered by GitHub push',
                   printContributedVariables: true,
                   printPostContent: false,
                   silentResponse: false,
-                  regexpFilterText: '$ref',
-                  regexpFilterExpression: 'refs/heads/main'
+                  regexpFilterText: '$repo:$ref',
+                  regexpFilterExpression: '^quocnhu/booking-infra:refs/heads/main$'
                 ]])
               ])
             } else {
