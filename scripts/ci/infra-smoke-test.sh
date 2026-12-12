@@ -4,7 +4,22 @@ set -euo pipefail
 INFRA_DIR="${BOOKING_INFRA_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
 cd "$INFRA_DIR"
 
-: "${APP_DOMAIN:?APP_DOMAIN is required}"
+if [ -f .env ]; then
+  set -a
+  # shellcheck disable=SC1091
+  . ./.env
+  set +a
+fi
+
+# Jenkins may only provide PUBLIC_BASE_URL. Derive the host from it when
+# APP_DOMAIN is not set separately.
+if [ -z "${APP_DOMAIN:-}" ]; then
+  APP_DOMAIN="${PUBLIC_BASE_URL:-}"
+  APP_DOMAIN="${APP_DOMAIN#*://}"
+  APP_DOMAIN="${APP_DOMAIN%%/*}"
+fi
+
+: "${APP_DOMAIN:?APP_DOMAIN or PUBLIC_BASE_URL is required}"
 
 NGINX_IP="$(getent hosts nginx | awk '{print $1; exit}')"
 if [ -z "$NGINX_IP" ]; then
