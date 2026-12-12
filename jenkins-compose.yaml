@@ -12,11 +12,11 @@ services:
       # Non-secret configuration only.
       BOOKING_SECRETS_DIR: ${BOOKING_SECRETS_DIR:-/srv/booking/secrets}
       BOOKING_INFRA_DIR: ${BOOKING_INFRA_DIR:-/srv/booking/booking-infra}
-      DOCKERHUB_USER: ${DOCKERHUB_USER:-nquocnhu95it}
-      KEEP_IMAGE_VERSIONS: ${KEEP_IMAGE_VERSIONS:-3}
-      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-https://quocnhu.online}
-      NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${NEXT_PUBLIC_GOOGLE_CLIENT_ID:-}
-      APP_DOMAIN: ${APP_DOMAIN:-quocnhu.online}
+      # DOCKERHUB_USER: ${DOCKERHUB_USER:-nquocnhu95it}
+      # KEEP_IMAGE_VERSIONS: ${KEEP_IMAGE_VERSIONS:-3}
+      # PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-https://quocnhu.online}
+      # NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${NEXT_PUBLIC_GOOGLE_CLIENT_ID:-}
+      # APP_DOMAIN: ${APP_DOMAIN:-quocnhu.online}
       TZ: Asia/Ho_Chi_Minh
     group_add:
       - "${DOCKER_GID:-984}"
@@ -43,8 +43,10 @@ services:
       - booking_net
 
 networks:
+  # Compose creates this network when missing. The application and
+  # booking-infra stacks reference it as external, so they never
+  # create or delete it.
   booking_net:
-    external: true
     name: booking_net
 
 volumes:

@@ -59,9 +59,7 @@ ensure_secret jenkins_admin_password JENKINS_ADMIN_PASSWORD optional
 ensure_secret booking_webhook_token BOOKING_WEBHOOK_TOKEN optional
 ensure_secret dockerhub_token DOCKERHUB_TOKEN optional
 
-if ! docker network inspect booking_net >/dev/null 2>&1; then
-  docker network create booking_net
-fi
+# booking_net is declared in jenkins-compose.yaml; Compose creates it if missing.
 
 mapfile -t OLD_JENKINS < <(
   docker ps -aq \

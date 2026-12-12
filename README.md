@@ -14,7 +14,7 @@ booking project/
 │   ├── compose.yaml         # backend + frontend
 │   └── Jenkinsfile          # job: booking-app-ci
 ├── booking-infra/
-│   ├── compose.yaml         # postgres, redis, nginx, certbot, db-init
+│   ├── compose.yaml         # postgres, redis, nginx, certbot, cloudflared, db-init
 │   ├── jenkins-compose.yaml # Jenkins only (deploy first)
 │   ├── Jenkinsfile          # job: booking-infra-ci
 │   ├── certbot/
@@ -140,10 +140,15 @@ cd /srv/booking/booking-infra
 
 `deploy-jenkins.sh`:
 
-- creates `booking_net` when missing,
+- starts Jenkins from `jenkins-compose.yaml`; Docker Compose creates
+  `booking_net` when missing,
 - bootstraps the Jenkins admin, webhook, and Docker Hub secrets when the
-  matching environment variables are present,
-- builds and starts only Jenkins from `jenkins-compose.yaml`.
+  matching environment variables are present.
+
+`booking_net` is managed by the Jenkins Compose project. The application
+and infrastructure stacks keep it `external: true`, so they never create or
+delete it. If `docker compose -f jenkins-compose.yaml down` removes the
+network, the next `up` (or the app/infra deploy scripts) recreates it.
 
 `deploy-infra.sh`:
 
@@ -212,6 +217,7 @@ In Jenkins: **Manage Jenkins → Credentials → System → Global credentials**
 | `booking-redis-password` | Secret text | infra pipeline |
 | `booking-jenkins-admin-password` | Secret text | infra pipeline |
 | `booking-seed-admin-password` | Secret text | infra pipeline |
+| `booking-cloudflare-tunnel-token` | Secret text | infra pipeline (cloudflared) |
 
 The app pipeline writes `application/app.env` and the Google JSON into
 `$BOOKING_SECRETS_DIR/application/` before migrating and deploying. The infra
@@ -293,6 +299,114 @@ or the `GITHUB_TOKEN` environment variable. The webhook URL is:
 https://<APP_DOMAIN>/generic-webhook-trigger/invoke?token=<booking_webhook_token>
 ```
 
+## Cloudflare Tunnel (cloudflared)
+
+`cloudflared` runs in `booking-infra/compose.yaml`. It mounts this runtime
+token file read-only:
+
+```text
+BOOKING_SECRETS_DIR/booking-infra/cloudflare_tunnel_token
+```
+
+It joins `booking_net`, so the tunnel can reach nginx internally as
+`https://nginx:443`.
+
+1. Create a tunnel in **Cloudflare Zero Trust → Networks → Tunnels**.
+2. Copy its token into the Jenkins credential:
+   ```text
+   booking-cloudflare-tunnel-token
+   ```
+   The infra pipeline writes it to
+   `BOOKING_SECRETS_DIR/booking-infra/cloudflare_tunnel_token`.
+3. In the tunnel configuration, point public hostnames to:
+   - `quocnhu.online` → `https://nginx:443`
+   - `www.quocnhu.online` → `https://nginx:443`
+
+   Use **No TLS Verify** for the self-signed nginx certificate, or install a
+   Cloudflare Origin Certificate in nginx.
+4. Stop the old systemd tunnel so only Docker runs it:
+   ```bash
+   sudo systemctl disable --now cloudflared.service
+   ```
+5. Start nginx and the tunnel:
+   ```bash
+   cd booking-infra
+   docker compose up -d nginx cloudflared
+   docker compose logs -f cloudflared
+   ```
+
+Do not use `http://nginx:80` unless nginx is changed to serve content without
+redirecting to HTTPS; port 80 currently redirects everything except
+ACME/health.
+
+### Admin tunnel: SSH and Jenkins
+
+A second, separate tunnel named `booking-admin` exposes internal host services:
+
+```text
+ssh.quocnhu.online      -> ssh://localhost:22
+jenkins.quocnhu.online  -> http://localhost:8082
+```
+
+It runs in its own container:
+
+```text
+cloudflared-admin
+```
+
+using the runtime token file:
+
+```text
+BOOKING_SECRETS_DIR/booking-infra/cloudflare_admin_tunnel_token
+```
+
+The container uses host networking because SSH runs on the host and Jenkins is
+published on the host at `127.0.0.1:8082`.
+
+Jenkins is available at:
+
+```text
+https://jenkins.quocnhu.online
+```
+
+For SSH, install `cloudflared` on your laptop and add to `~/.ssh/config`:
+
+```sshconfig
+Host ssh.quocnhu.online
+  ProxyCommand cloudflared access ssh --hostname %h
+```
+
+Then connect normally:
+
+```bash
+ssh your-user@ssh.quocnhu.online
+```
+
+The old systemd SSH tunnel is no longer needed:
+
+```bash
+sudo systemctl disable --now cloudflared-ssh.service
+```
+
+**Security:** this exposes Jenkins and SSH to the internet. Put both hostnames
+behind a **Cloudflare Access** application (email OTP, SSO, or service token)
+before using them in production. Without Access, anyone can reach the Jenkins
+login page and SSH port.
+
+### CORS note
+
+If Cloudflare returns `530`, the tunnel/origin is unreachable. The browser then
+reports a CORS error because the failed response has no
+`Access-Control-Allow-Origin` header. Fix the tunnel first, then check:
+
+```env
+CORS_ORIGINS=https://quocnhu.online,https://www.quocnhu.online
+```
+
+The frontend API URL must use the same origin shown in the browser. Cloudflare
+Access or “Always Use HTTPS” must not block `OPTIONS` preflight requests to
+`/api/*`.
+
 ## Daily deployment
 
 Push to `main` on the central repository. Jenkins checks out the repo and:
@@ -310,7 +424,7 @@ Push to `main` on the central repository. Jenkins checks out the repo and:
 1. writes the infrastructure secret files from Jenkins credentials,
 2. validates both Compose files and the shell scripts,
 3. builds the nginx image,
-4. updates PostgreSQL, Redis, nginx and certbot,
+4. updates PostgreSQL, Redis, nginx, certbot and cloudflared,
 5. runs infrastructure health checks.
 
 It does not recreate Jenkins. Run `deploy-jenkins.sh` manually when the Jenkins

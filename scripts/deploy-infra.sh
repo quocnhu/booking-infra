@@ -70,6 +70,27 @@ ensure_secret github_token GITHUB_TOKEN optional
 
 chmod 600 "$INFRA_SECRETS"/* 2>/dev/null || true
 
+CLOUDFLARE_TOKEN_FILE="$INFRA_SECRETS/cloudflare_tunnel_token"
+if [ ! -s "$CLOUDFLARE_TOKEN_FILE" ] && [ -n "${CLOUDFLARE_TUNNEL_TOKEN:-}" ]; then
+  printf '%s' "$CLOUDFLARE_TUNNEL_TOKEN" > "$CLOUDFLARE_TOKEN_FILE"
+  chmod 600 "$CLOUDFLARE_TOKEN_FILE"
+  echo "Wrote $CLOUDFLARE_TOKEN_FILE from CLOUDFLARE_TUNNEL_TOKEN"
+fi
+
+SERVICES=(postgres redis nginx certbot)
+if [ -s "$CLOUDFLARE_TOKEN_FILE" ]; then
+  SERVICES+=(cloudflared)
+else
+  echo "WARNING: $CLOUDFLARE_TOKEN_FILE is missing; skipping cloudflared." >&2
+fi
+
+CLOUDFLARE_ADMIN_TOKEN_FILE="$INFRA_SECRETS/cloudflare_admin_tunnel_token"
+if [ -s "$CLOUDFLARE_ADMIN_TOKEN_FILE" ]; then
+  SERVICES+=(cloudflared-admin)
+else
+  echo "WARNING: $CLOUDFLARE_ADMIN_TOKEN_FILE is missing; skipping cloudflared-admin." >&2
+fi
+
 mkdir -p backups
 
 if ! docker network inspect booking_net >/dev/null 2>&1; then
@@ -79,8 +100,11 @@ fi
 docker compose config --quiet
 
 docker compose pull postgres redis certbot
+if printf '%s\n' "${SERVICES[@]}" | grep -qx cloudflared; then
+  docker compose pull cloudflared
+fi
 docker compose build --pull nginx
-docker compose up -d --wait --wait-timeout 300
+docker compose up -d --wait --wait-timeout 300 "${SERVICES[@]}"
 
 docker compose ps
 echo

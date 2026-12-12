@@ -9,6 +9,6 @@ if ! docker network inspect booking_net >/dev/null 2>&1; then
 fi
 
 echo "Updating infrastructure services (Jenkins is not recreated by CI)"
-docker compose pull postgres redis certbot
-docker compose up -d --wait --wait-timeout 300 postgres redis nginx certbot
+docker compose pull postgres redis certbot cloudflared cloudflared-admin
+docker compose up -d --wait --wait-timeout 300 postgres redis nginx certbot cloudflared cloudflared-admin
 docker compose ps

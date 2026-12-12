@@ -6,6 +6,8 @@ services:
   postgres:
     image: postgres:16-alpine
     restart: unless-stopped
+    ports:
+      - "127.0.0.1:3542:5432"
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-admin}
       POSTGRES_DB: ${POSTGRES_DB:-booking_project}
@@ -29,6 +31,8 @@ services:
   redis:
     image: redis:7-alpine
     restart: unless-stopped
+    ports:
+      - "127.0.0.1:6379:6379"
     command:
       - sh
       - -c
@@ -98,6 +102,28 @@ services:
       start_period: 30s
     networks:
       - booking_net
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    user: "0:0"
+    command: tunnel --no-autoupdate run --token-file /run/secrets/cloudflare_tunnel_token
+    volumes:
+      - ${BOOKING_SECRETS_DIR:?BOOKING_SECRETS_DIR is required}/booking-infra/cloudflare_tunnel_token:/run/secrets/cloudflare_tunnel_token:ro
+    depends_on:
+      nginx:
+        condition: service_healthy
+    networks:
+      - booking_net
+
+  cloudflared-admin:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    user: "0:0"
+    command: tunnel --no-autoupdate run --token-file /run/secrets/cloudflare_admin_tunnel_token
+    volumes:
+      - ${BOOKING_SECRETS_DIR:?BOOKING_SECRETS_DIR is required}/booking-infra/cloudflare_admin_tunnel_token:/run/secrets/cloudflare_admin_tunnel_token:ro
+    network_mode: host
 
   db-init:
     image: booking-db-init:local
