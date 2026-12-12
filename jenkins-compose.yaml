@@ -14,9 +14,9 @@ services:
       BOOKING_INFRA_DIR: ${BOOKING_INFRA_DIR:-/srv/booking/booking-infra}
       # DOCKERHUB_USER: ${DOCKERHUB_USER:-nquocnhu95it}
       # KEEP_IMAGE_VERSIONS: ${KEEP_IMAGE_VERSIONS:-3}
-      # PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-https://quocnhu.online}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-https://quocnhu.online}
       # NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${NEXT_PUBLIC_GOOGLE_CLIENT_ID:-}
-      # APP_DOMAIN: ${APP_DOMAIN:-quocnhu.online}
+      APP_DOMAIN: ${APP_DOMAIN:-quocnhu.online}
       TZ: Asia/Ho_Chi_Minh
     group_add:
       - "${DOCKER_GID:-984}"

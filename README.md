@@ -119,7 +119,6 @@ printf '%s' '<redis-password>' > "$BOOKING_SECRETS_DIR/booking-infra/redis_passw
 printf '%s' '<jenkins-admin-password>' > "$BOOKING_SECRETS_DIR/booking-infra/jenkins_admin_password"
 printf '%s' '<webhook-token>' > "$BOOKING_SECRETS_DIR/booking-infra/booking_webhook_token"
 printf '%s' '<seed-admin-password>' > "$BOOKING_SECRETS_DIR/booking-infra/seed_admin_password"
-printf '%s' '<seed-admin-password>' > "$BOOKING_SECRETS_DIR/booking-infra/seed_admin_password"
 printf '%s' '<dockerhub-pat>' > "$BOOKING_SECRETS_DIR/booking-infra/dockerhub_token"
 
 # application secrets (also uploaded as Jenkins credentials)
@@ -278,6 +277,12 @@ The `Seed database` stage builds `booking-db-init:local` from the application
 Prisma schema/migrations plus `db-init/prisma/seed-infra.ts`, then runs
 `prisma migrate deploy` and `prisma db seed`. It is safe to rerun for master
 data.
+
+The seed sets the `admin@booking.local` password from the
+`booking-seed-admin-password` Jenkins credential on every run, including when
+the admin already exists. Re-running with `SEED_DATA=true` therefore resets
+the admin password to that credential value. If `SEED_ADMIN_PASSWORD` is not
+provided, the local default is `admin123`.
 
 For a local run outside Jenkins:
 

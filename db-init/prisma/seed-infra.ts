@@ -22,6 +22,7 @@
  */
 import {
   AuthProvider,
+  Prisma,
   PrismaClient,
   RoleType,
   type DurationUnit,
@@ -153,6 +154,9 @@ function fakeRoutePrice(
 async function main() {
   const adminEmail = process.env.SEED_ADMIN_EMAIL || 'admin@booking.local';
   const adminPassword = process.env.SEED_ADMIN_PASSWORD || 'admin123';
+  const seedAdminPasswordProvided =
+    typeof process.env.SEED_ADMIN_PASSWORD === 'string' &&
+    process.env.SEED_ADMIN_PASSWORD.length > 0;
   const [adminHash, demoHash] = await Promise.all([
     bcrypt.hash(adminPassword, 10),
     bcrypt.hash('demo123', 10),
@@ -346,17 +350,36 @@ async function main() {
           isActive: true,
         },
       });
-    } else if (admin.role !== RoleType.ADMIN) {
-      admin = await prisma.user.update({
-        where: { id: admin.id },
-        data: { role: RoleType.ADMIN },
-      });
+    } else {
+      const adminUpdate: Prisma.UserUpdateInput = {};
+
+      if (admin.role !== RoleType.ADMIN) {
+        adminUpdate.role = RoleType.ADMIN;
+      }
+
+      // db-init always passes SEED_ADMIN_PASSWORD from the
+      // booking-seed-admin-password Jenkins credential. Reset the password on
+      // every seed so the documented credential is guaranteed to work.
+      // Local runs without SEED_ADMIN_PASSWORD only fill a missing password.
+      if (seedAdminPasswordProvided || !admin.passwordHash) {
+        adminUpdate.passwordHash = adminHash;
+        adminUpdate.authProvider = AuthProvider.LOCAL;
+        adminUpdate.isActive = true;
+      }
+
+      if (Object.keys(adminUpdate).length > 0) {
+        admin = await prisma.user.update({
+          where: { id: admin.id },
+          data: adminUpdate,
+        });
+      }
     }
     await prisma.userRole.upsert({
       where: { userId_roleId: { userId: admin.id, roleId: adminRoleId } },
       update: {},
       create: { userId: admin.id, roleId: adminRoleId },
     });
+    console.log(`✅ Seed admin ready: ${adminEmail}`);
   }
 
   // ── Hotel pickup coordinates ──────────────────────────────────────────
