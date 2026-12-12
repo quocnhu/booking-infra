@@ -1,6 +1,17 @@
 pipeline {
   agent any
 
+  environment {
+    APP_DOMAIN = 'quocnhu.online'
+    WWW_DOMAIN = 'www.quocnhu.online'
+    CERTBOT_EMAIL = 'admin@quocnhu.online'
+    POSTGRES_USER = 'admin'
+    POSTGRES_DB = 'booking_project'
+    PUBLIC_BASE_URL = 'https://quocnhu.online'
+    SEED_ADMIN_EMAIL = 'admin@booking.local'
+    COMPOSE_DISABLE_ENV_FILE = '1'
+  }
+
   parameters {
     booleanParam(
       name: 'SEED_DATA',

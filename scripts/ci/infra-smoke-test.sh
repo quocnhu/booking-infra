@@ -1,18 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+export COMPOSE_DISABLE_ENV_FILE=1
+
 INFRA_DIR="${BOOKING_INFRA_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
 cd "$INFRA_DIR"
 
-if [ -f .env ]; then
-  set -a
-  # shellcheck disable=SC1091
-  . ./.env
-  set +a
-fi
-
-# Jenkins may only provide PUBLIC_BASE_URL. Derive the host from it when
-# APP_DOMAIN is not set separately.
+# Jenkins provides APP_DOMAIN. Derive it from PUBLIC_BASE_URL as a fallback.
 if [ -z "${APP_DOMAIN:-}" ]; then
   APP_DOMAIN="${PUBLIC_BASE_URL:-}"
   APP_DOMAIN="${APP_DOMAIN#*://}"

@@ -7,6 +7,8 @@
 set -euo pipefail
 umask 077
 
+export COMPOSE_DISABLE_ENV_FILE=1
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 INFRA_REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 INFRA_DIR="${BOOKING_INFRA_DIR:-$INFRA_REPO_ROOT}"
@@ -19,15 +21,6 @@ if [ ! -f "$INFRA_DIR/compose.yaml" ]; then
   echo "ERROR: $INFRA_DIR/compose.yaml not found." >&2
   exit 1
 fi
-if [ ! -f "$INFRA_DIR/.env" ]; then
-  echo "ERROR: $INFRA_DIR/.env not found." >&2
-  exit 1
-fi
-
-set -a
-# shellcheck disable=SC1091
-. "$INFRA_DIR/.env"
-set +a
 
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT

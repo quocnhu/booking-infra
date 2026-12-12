@@ -1,10 +1,15 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# The CI pipeline provides non-secret configuration as environment variables
+# from the Jenkinsfile. Do not read a host .env file.
+export COMPOSE_DISABLE_ENV_FILE=1
+
 INFRA_DIR="${BOOKING_INFRA_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
 
-if [ ! -f "$INFRA_DIR/.env" ]; then
-  echo "ERROR: $INFRA_DIR/.env not found." >&2
+if [ ! -f "$INFRA_DIR/compose.yaml" ]; then
+  echo "ERROR: $INFRA_DIR/compose.yaml not found." >&2
+  echo "The host checkout is required for Docker bind mounts." >&2
   exit 1
 fi
 
