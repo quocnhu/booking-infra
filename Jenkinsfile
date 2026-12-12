@@ -59,6 +59,12 @@ pipeline {
 
     stage('Infrastructure pipeline') {
       stages {
+        stage('Ensure shared resources') {
+          steps {
+            sh './scripts/ci/ensure-shared-resources.sh'
+          }
+        }
+
         stage('Prepare infrastructure secrets') {
           steps {
             withCredentials([
